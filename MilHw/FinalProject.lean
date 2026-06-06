@@ -126,7 +126,7 @@ section FiniteTypes
 `Fin n` is the standard finite type with exactly `n` elements.
 Lean can infer that it is a `Fintype`.
 -/
-def fintype_fin (n : ℕ) :
+example (n : ℕ) :
     Fintype (Fin n) := by
   infer_instance
 
@@ -135,7 +135,7 @@ Products of finite types are finite. This example uses typeclass inference:
 because Lean knows `α` and `β` are finite types, it can infer that `α × β`
 is also finite.
 -/
-def fintype_product (α β : Type*) [Fintype α] [Fintype β] :
+example (α β : Type*) [Fintype α] [Fintype β] :
     Fintype (α × β) := by
   infer_instance
 
@@ -172,5 +172,81 @@ theorem zero_mem_range_succ (n : ℕ) :
   simp
 
 end FiniteTypes
+
+section MoreFinsets
+
+variable {α β : Type*} [DecidableEq α] [DecidableEq β]
+omit [DecidableEq α] in
+/-
+If every value `f x` coming from an element of `S` lies in `U`,
+then the entire image of `S` under `f` is contained in `U`.
+This proof uses the membership theorem for `Finset.image` and unpacks
+the existential statement it gives.
+-/
+theorem image_subset_of_forall_mem
+    (S : Finset α) (U : Finset β) (f : α → β)
+    (h : ∀ x : α, x ∈ S → f x ∈ U) :
+    S.image f ⊆ U := by
+  intro y hy
+  rw [Finset.mem_image] at hy
+  rcases hy with ⟨x, hxS, hxy⟩
+  rw [← hxy]
+  exact h x hxS
+
+/-
+The image of a union of finsets is contained in the union of the images.
+This is one direction of the usual image-union identity.
+-/
+theorem image_union_subset
+    (S T : Finset α) (f : α → β) :
+    (S ∪ T).image f ⊆ S.image f ∪ T.image f := by
+  intro y hy
+  rw [Finset.mem_image] at hy
+  rcases hy with ⟨x, hxUnion, hxy⟩
+  rw [Finset.mem_union] at hxUnion
+  rw [← hxy]
+  cases hxUnion with
+  | inl hxS =>
+      exact Finset.mem_union_left (T.image f) (Finset.mem_image_of_mem f hxS)
+  | inr hxT =>
+      exact Finset.mem_union_right (S.image f) (Finset.mem_image_of_mem f hxT)
+
+/-
+The other direction: if an element is in one of the two images, then it is
+in the image of the union.
+-/
+theorem subset_image_union
+    (S T : Finset α) (f : α → β) :
+    S.image f ∪ T.image f ⊆ (S ∪ T).image f := by
+  intro y hy
+  rw [Finset.mem_union] at hy
+  cases hy with
+  | inl hyS =>
+      rw [Finset.mem_image] at hyS
+      rcases hyS with ⟨x, hxS, hxy⟩
+      rw [← hxy]
+      apply Finset.mem_image_of_mem
+      rw [Finset.mem_union]
+      exact Or.inl hxS
+  | inr hyT =>
+      rw [Finset.mem_image] at hyT
+      rcases hyT with ⟨x, hxT, hxy⟩
+      rw [← hxy]
+      apply Finset.mem_image_of_mem
+      rw [Finset.mem_union]
+      exact Or.inr hxT
+
+/-
+Combining the previous two inclusions gives the full equality:
+the image of a union is the union of the images.
+-/
+theorem image_union_eq
+    (S T : Finset α) (f : α → β) :
+    (S ∪ T).image f = S.image f ∪ T.image f := by
+  apply Finset.Subset.antisymm
+  · exact image_union_subset S T f
+  · exact subset_image_union S T f
+
+end MoreFinsets
 
 end FinitenessProject
